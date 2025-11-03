@@ -1,0 +1,183 @@
+// This is your Prisma schema file
+// Learn more: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// User model for teachers
+model User {
+  id          Int          @id @default(autoincrement())
+  email       String       @unique
+  password    String
+  displayName String
+  school      String?
+  bio         String?      @db.Text
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  // Relations
+  resources   Resource[]
+  collections Collection[]
+  comments    Comment[]
+  ratings     Rating[]
+
+  @@map("users")
+}
+
+// Material type enum
+enum MaterialType {
+  Worksheet
+  Video
+  LessonPlan
+  Module
+}
+
+// Subject enum (common German school subjects)
+enum Subject {
+  Mathematics
+  German
+  English
+  Physics
+  Chemistry
+  Biology
+  History
+  Geography
+  Art
+  Music
+  Sports
+  Ethics
+  ComputerScience
+  Other
+}
+
+// Grade level enum (German school system)
+enum GradeLevel {
+  Grade1
+  Grade2
+  Grade3
+  Grade4
+  Grade5
+  Grade6
+  Grade7
+  Grade8
+  Grade9
+  Grade10
+  Grade11
+  Grade12
+  Grade13
+  All
+}
+
+// Resource model - the primary content model
+model Resource {
+  id           Int          @id @default(autoincrement())
+  title        String
+  description  String       @db.Text
+  fileUrl      String
+  materialType MaterialType
+  subject      Subject
+  gradeLevel   GradeLevel
+  isPublished  Boolean      @default(false)
+  licenseInfo  String       @default("CC BY-SA 4.0")
+
+  // OER metadata (German standards)
+  keywords     String[]     // Tags for searchability
+  language     String       @default("de")
+
+  // Remix tracking
+  remixedFromId Int?
+  remixedFrom   Resource?    @relation("ResourceRemix", fields: [remixedFromId], references: [id])
+  remixes       Resource[]   @relation("ResourceRemix")
+
+  // Relations
+  authorId     Int
+  author       User         @relation(fields: [authorId], references: [id])
+
+  comments     Comment[]
+  ratings      Rating[]
+  collections  CollectionResource[]
+
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  @@index([subject])
+  @@index([gradeLevel])
+  @@index([materialType])
+  @@index([isPublished])
+  @@map("resources")
+}
+
+// Collection model - for grouping resources
+model Collection {
+  id          Int                  @id @default(autoincrement())
+  name        String
+  description String?              @db.Text
+  isPublic    Boolean              @default(false)
+
+  // Relations
+  userId      Int
+  user        User                 @relation(fields: [userId], references: [id])
+  resources   CollectionResource[]
+
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+
+  @@map("collections")
+}
+
+// Join table for Collection and Resource (many-to-many)
+model CollectionResource {
+  id           Int        @id @default(autoincrement())
+  collectionId Int
+  resourceId   Int
+  addedAt      DateTime   @default(now())
+
+  collection   Collection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  resource     Resource   @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+
+  @@unique([collectionId, resourceId])
+  @@map("collection_resources")
+}
+
+// Comment model
+model Comment {
+  id         Int      @id @default(autoincrement())
+  content    String   @db.Text
+
+  // Relations
+  resourceId Int
+  resource   Resource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+
+  userId     Int
+  user       User     @relation(fields: [userId], references: [id])
+
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@map("comments")
+}
+
+// Rating model
+model Rating {
+  id         Int      @id @default(autoincrement())
+  stars      Int      // 1-5 stars
+
+  // Relations
+  resourceId Int
+  resource   Resource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+
+  userId     Int
+  user       User     @relation(fields: [userId], references: [id])
+
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([resourceId, userId]) // One rating per user per resource
+  @@map("ratings")
+}
